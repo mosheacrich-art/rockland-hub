@@ -57,11 +57,9 @@ header.top.show .hname{opacity:1;transform:none}
 #inicio{height:230vh}
 #rose{position:absolute;inset:0;width:100%;height:100%}
 .rosew{position:absolute;inset:0;will-change:transform,opacity}
-/* móvil: el grabado se dibuja una sola vez y gira con una animación del propio navegador (fluida también al deslizar) */
-html.gstatic #rose{animation:gspin 160s linear infinite;will-change:transform}
-html.gstatic #pat{animation:gspin 200s linear infinite reverse;will-change:transform,opacity;transition:opacity .25s ease}
-@keyframes gspin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){html.gstatic #rose,html.gstatic #pat{animation:none}}
+/* móvil: el grabado se dibuja una sola vez y queda quieto; al bajar solo se desvanece (nada que recalcular mientras se desliza) */
+html.gstatic .rosew{will-change:opacity}
+html.gstatic #pat{transition:opacity .25s ease}
 .hc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;will-change:transform,opacity}
 .hc .fo{color:var(--i55);margin-bottom:30px}
 .hc h1{font-family:var(--display);font-weight:500;font-size:clamp(54px,9.6vw,164px);line-height:1;letter-spacing:-.005em;white-space:nowrap}
@@ -514,7 +512,7 @@ function RHEngine(frameMs){
     if(!RM&&heroVis){
       hc.style.transform='translate3d(0,'+(-p*10)+'vh,0) scale('+(1-p*.18)+')';
       hc.style.opacity=clamp(1-(p-.35)*1.9,0,1);
-      roseC.style.transform='scale('+(1+p*.9)+') rotate('+(p*18)+'deg)';
+      if(!STATIC)roseC.style.transform='scale('+(1+p*.9)+') rotate('+(p*18)+'deg)';
       roseC.style.opacity=clamp(1-p*1.15,0,1);
       cue.style.opacity=p>.02?'0':'';
     }
