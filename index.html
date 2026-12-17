@@ -26,14 +26,12 @@ html[data-lang="es"] [lang="en"],html[data-lang="en"] [lang="es"]{display:none !
 .label{display:flex;align-items:baseline;gap:16px;color:var(--i55)}
 .label .n{font-family:var(--display);font-style:italic;font-size:18px;letter-spacing:.02em;text-transform:none;color:var(--garnet-lt)}
 
-/* cursor */
-.cur{position:fixed;left:0;top:0;pointer-events:none;z-index:100;opacity:0;transition:opacity .4s}
-.cur.on{opacity:1}
-.cur .dot{position:fixed;left:0;top:0;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--ivory);will-change:transform}
-/* copia del cursor en burdeos, recortada a la zona marfil que tiene debajo */
-.cur .inv{position:fixed;inset:0;clip-path:inset(100% 0 0 0)}
-.cur .inv .dot{background:var(--bordeaux)}
-@media (hover:hover) and (pointer:fine){ body.cursor-on, body.cursor-on a, body.cursor-on button, body.cursor-on label{cursor:none} }
+/* cursor: flecha fina del sistema (sin retraso). Marfil con contorno oscuro; en elementos clicables, granate con contorno marfil */
+@media (hover:hover) and (pointer:fine){
+  html,body{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2.5v15.8l4.1-3.9 2.9 6.3 2.4-1.1-2.9-6.2h5.7z' fill='%23EDE6DA' stroke='%230B0D12' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3,auto}
+  a,button,label,select,.choice,.step{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2.5v15.8l4.1-3.9 2.9 6.3 2.4-1.1-2.9-6.2h5.7z' fill='%239A4250' stroke='%23EDE6DA' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3,pointer}
+  input,textarea{cursor:text}
+}
 
 /* header */
 header.top{position:fixed;inset:0 0 auto;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:26px var(--px);pointer-events:none;transition:background-color .9s ease,border-color .5s;border-bottom:1px solid transparent}
@@ -211,7 +209,6 @@ footer{padding:120px var(--px) 40px;overflow:hidden;background:var(--ink);positi
 </style>
 </head>
 <body>
-<div class="cur" id="cur" aria-hidden="true"><div class="dot"></div><div class="inv" id="curinv"><div class="dot"></div></div></div>
 <div class="prog" id="prog"></div>
 
 <header class="top" id="top">
@@ -446,45 +443,21 @@ function RHEngine(frameMs){
   if(!RM&&'transferControlToOffscreen' in HTMLCanvasElement.prototype&&typeof Worker!=='undefined')startWorker();else startMain();
   var rz;addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){api.size();measure();update();},120);});
 
-  /* ---------- cursor propio (bucle ligero, solo cuando hay movimiento) ---------- */
-  var cur=document.getElementById('cur'),dot=cur.querySelector('.dot');
-  var cInv=document.getElementById('curinv'),iDot=cInv.querySelector('.dot');
-  /* superficies que se rellenan de marfil: sobre ellas el cursor se ve en burdeos */
-  var INV='.choice,.submit,.fbtn',ivT=null,clipOff=true;
-  function placeInv(){
-    if(!ivT){if(!clipOff){cInv.style.clipPath='inset(100% 0 0 0)';clipOff=true;}return;}
-    var b=ivT.getBoundingClientRect(),top=b.top;
-    if(!ivT.classList.contains('fbtn')){var m=getComputedStyle(ivT,'::before').transform,ty=0;
-      if(m&&m!=='none'){var v=m.match(/-?[\d.]+/g);ty=+v[v.length-1];}top=b.top+Math.max(0,ty);}
-    var c=function(v){return Math.max(0,v).toFixed(1)+'px';};
-    cInv.style.clipPath='inset('+c(top)+' '+c(innerWidth-b.right)+' '+c(innerHeight-b.bottom)+' '+c(b.left)+')';clipOff=false;
-    iDot.style.transform=dot.style.transform;
-  }
-  var px=innerWidth/2,py=innerHeight/2,curOn=false,lastNX=0,lastNY=0;
+  /* ---------- ratón: grabado y letras del nombre (un cálculo por fotograma, solo al mover) ---------- */
+  var px=innerWidth/2,py=innerHeight/2,lastNX=0,lastNY=0,mvQ=false;
   var h=document.getElementById('hname'),letters=[],lastLift=[],hb=null,heroVis=true;
-  function cursorLoop(){
-    var moving=false;
-    if(FINE&&!RM){moving=!!ivT;placeInv();}
-    if(FINE&&!RM&&heroVis&&hb){
-      for(var k=0;k<letters.length;k++){var lx=hb.left+hb.width*(k+.5)/letters.length,d=(px-lx)/innerWidth,
-        near=Math.exp(-Math.pow(d*9,2))*clamp(1-Math.abs(py-(hb.top+hb.height/2))/innerHeight*1.6,0,1),v=Math.round(-near*100)/10;
-        if(v!==lastLift[k]){lastLift[k]=v;letters[k].style.transform='translate3d(0,'+v+'px,0)';}}
-    }
-    if(moving)requestAnimationFrame(cursorLoop);else curOn=false;
+  function lift(){mvQ=false;
+    if(!(FINE&&!RM&&heroVis&&hb))return;
+    for(var k=0;k<letters.length;k++){var lx=hb.left+hb.width*(k+.5)/letters.length,d=(px-lx)/innerWidth,
+      near=Math.exp(-Math.pow(d*9,2))*clamp(1-Math.abs(py-(hb.top+hb.height/2))/innerHeight*1.6,0,1),v=Math.round(-near*100)/10;
+      if(v!==lastLift[k]){lastLift[k]=v;letters[k].style.transform='translate3d(0,'+v+'px,0)';}}
   }
   addEventListener('pointermove',function(e){
     px=e.clientX;py=e.clientY;
-    if(FINE&&!RM){dot.style.transform='translate3d('+px+'px,'+py+'px,0)';cur.classList.add('on');if(ivT)placeInv();}
     var nx=px/innerWidth*2-1,ny=py/innerHeight*2-1;
     if(Math.abs(nx-lastNX)>.004||Math.abs(ny-lastNY)>.004){lastNX=nx;lastNY=ny;api.mouse(nx,ny);}
-    if(!curOn){curOn=true;requestAnimationFrame(cursorLoop);}
+    if(!mvQ){mvQ=true;requestAnimationFrame(lift);}
   },{passive:true});
-  if(FINE&&!RM){
-    body.classList.add('cursor-on');
-    document.addEventListener('pointerover',function(e){
-      var t=e.target.closest(INV);if(t!==ivT){ivT=t;placeInv();if(t&&!curOn){curOn=true;requestAnimationFrame(cursorLoop);}}});
-    document.addEventListener('mouseleave',function(){cur.classList.remove('on');ivT=null;placeInv();});
-  }
 
   /* ---------- nombre del hero: letras ---------- */
   var txt=h.textContent;h.textContent='';
@@ -532,7 +505,6 @@ function RHEngine(frameMs){
       roseC.style.opacity=clamp(1-p*1.15,0,1);
       cue.style.opacity=p>.02?'0':'';
     }
-    if(ivT)placeInv();
     var show=p>.55;if(show!==hdrShow){hdrShow=show;hdr.classList.toggle('show',show);}
     var pa=sp(geo.about,y),Wl=WORDS[root.getAttribute('data-lang')];
     if(Wl){var n=RM?Wl.ws.length:Math.round(clamp((pa-.08)/.7,0,1)*Wl.ws.length);
