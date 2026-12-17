@@ -207,6 +207,24 @@ footer{padding:120px var(--px) 40px;overflow:hidden;background:var(--ink);positi
   .row{grid-template-columns:1fr;gap:0}
   #contacto{padding:120px var(--px) 100px}
 }
+/* ===== móvil (pantallas táctiles): sin escenas fijas ni nada ligado al scroll; el scroll es el del propio navegador ===== */
+html.m body{transition:none}
+html.m #inicio{height:auto;background:var(--ink)}
+html.m #nosotros{height:auto;background:var(--navy)}
+html.m #inversion{height:auto;background:var(--ink)}
+html.m #contacto{background:var(--bordeaux)}
+html.m .stick{position:relative;height:auto;overflow:visible;contain:none}
+html.m #inicio .stick{height:100vh;height:100svh;overflow:hidden}
+html.m #nosotros .stick{display:block;padding:110px var(--px) 100px}
+html.m #inversion .stick{display:block;padding:100px var(--px) 90px}
+html.m .words .w{opacity:1}
+html.m .prog,html.m .steps,html.m #pat,html.m .gpat{display:none}
+html.m .stage{aspect-ratio:auto;height:auto;max-height:none;max-width:none;width:100%}
+html.m .panel{position:relative;left:auto;top:auto;width:auto;transform:none;opacity:1;text-align:left;padding:30px 0 34px;border-top:1px solid var(--hair);pointer-events:auto}
+html.m .panel .big{font-size:44px}
+html.m .panel h3{margin:8px 0 8px}
+html.m .panel.rv{opacity:0;transform:translateY(18px)}html.m .panel.rv.in{opacity:1;transform:none}
+html.m .hc{will-change:auto}
 @media (prefers-reduced-motion:reduce){
   #inicio,#nosotros,#inversion{height:auto}
   .stick{position:relative;height:auto;min-height:100vh}
@@ -416,6 +434,9 @@ function RHEngine(frameMs){
   var cvs={rose:document.getElementById('rose'),pat:document.getElementById('pat')};
   var E=null,W=null,MAIN=false;
   var COARSE=window.matchMedia('(pointer:coarse)').matches,STATIC=COARSE&&!RM;
+  /* modo móvil: diseño de scroll normal, sin escenas fijas */
+  var M=COARSE;
+  if(M){root.classList.add('m');document.querySelectorAll('#nosotros .label,#words,#inversion .label,#inversion h2,.panel').forEach(function(el){el.classList.add('rv');});}
   function dpr(){return STATIC?Math.min(window.devicePixelRatio||1,2):MAIN?1:Math.min(window.devicePixelRatio||1,1.5);}
   function rect(id){var r=cvs[id].getBoundingClientRect();return{w:r.width,h:r.height};}
   var api={
@@ -468,7 +489,7 @@ function RHEngine(frameMs){
       c.toBlob(function(bl){if(!bl||sKey!==k)return;var old=im.dataset.u;im.dataset.u=URL.createObjectURL(bl);im.src=im.dataset.u;if(old)setTimeout(function(){URL.revokeObjectURL(old);},2000);},'image/png');}
     paint('r',slot(cvs.rose,'rose'),Object.assign({},ROSE,{S:260}),b.w,b.h);
     var idle=window.requestIdleCallback||function(f){return setTimeout(f,60);};
-    PATS.forEach(function(P,i){var c2=slot(cvs.pat,'pat'+i,'gpat');c2.dataset.i=i;c2.classList.toggle('on',i===(active>=0?active:0));
+    if(!M)PATS.forEach(function(P,i){var c2=slot(cvs.pat,'pat'+i,'gpat');c2.dataset.i=i;c2.classList.toggle('on',i===(active>=0?active:0));
       /* se dibuja solo cuando no se está deslizando, para no interrumpir el scroll */
       function tryPat(){if(sKey!==k)return;if(performance.now()-lastScrollT<450){setTimeout(tryPat,450);return;}
         idle(function(){if(sKey!==k)return;if(performance.now()-lastScrollT<450){setTimeout(tryPat,450);return;}
@@ -530,7 +551,7 @@ function RHEngine(frameMs){
   steps.forEach(function(s){s.addEventListener('click',function(){var k=+s.dataset.i;
     scrollTo({top:geo.inv.top+(geo.inv.h-innerHeight)*((k+.5)/3),behavior:RM?'auto':'smooth'});});});
   function update(){
-    ticking=false;var y=scrollY;
+    ticking=false;if(M)return;var y=scrollY;
     prog.style.transform='scaleX('+(geo.doc>0?y/geo.doc:0)+')';
     var p=sp(geo.hero,y);
     heroVis=y<geo.hero.top+geo.hero.h;
@@ -554,7 +575,13 @@ function RHEngine(frameMs){
   }
   function onScroll(){lastScrollT=performance.now();if(!ticking){ticking=true;requestAnimationFrame(update);}}
   measure();update();
-  addEventListener('scroll',onScroll,{passive:true});
+  if(!M)addEventListener('scroll',onScroll,{passive:true});
+  else if('IntersectionObserver' in window){
+    /* móvil: la cabecera aparece al dejar atrás la portada y toma el color de la sección visible (sin escuchar el scroll) */
+    new IntersectionObserver(function(es){var r=es[0];hdr.classList.toggle('show',!r.isIntersecting||r.intersectionRatio<.45);},{threshold:[0,.45,1]}).observe(hero);
+    var bio=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)root.style.setProperty('--bgc',e.target.dataset.bg);});},{rootMargin:'-50% 0px -50% 0px'});
+    bgEls.forEach(function(el){bio.observe(el);});
+  }
   addEventListener('load',function(){measure();api.size();update();});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){measure();update();});
 
