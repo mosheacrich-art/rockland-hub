@@ -362,7 +362,7 @@ function RHEngine(frameMs){
   function draw(g,dt){
     var p=g.cur,q=g.tgt,k;for(k in q)p[k]+=(q[k]-p[k])*.08;
     g.t+=dt;tables(g);
-    var x=g.x,w=g.w,h=g.h,S=g.S,N=p.lines|0,R=Math.min(w,h)*p.R;
+    var x=g.x,w=g.w,h=g.h,S=g.S,R=Math.min(w,h)*p.R,N=Math.min(p.lines|0,Math.max(12,Math.floor(R*p.band/3.6)));/* en pantallas pequeñas, menos líneas para que no se empasten */
     x.setTransform(g.d,0,0,g.d,0,0);x.clearRect(0,0,w,h);
     x.translate(w/2+M.sx*w*.025,h/2+M.sy*h*.025);x.rotate(g.t*p.rot);
     x.lineWidth=g.o.lw;x.strokeStyle=g.o.color;
@@ -407,7 +407,8 @@ function RHEngine(frameMs){
   var PAT={color:'#EDE6DA',alpha:.16,lw:.6,S:220,seed:7.7,p:Object.assign({},PATS[0])};
   var cvs={rose:document.getElementById('rose'),pat:document.getElementById('pat')};
   var E=null,W=null,MAIN=false;
-  function dpr(){return MAIN?1:Math.min(window.devicePixelRatio||1,1.5);}
+  var COARSE=window.matchMedia('(pointer:coarse)').matches;
+  function dpr(){return MAIN?1:Math.min(window.devicePixelRatio||1,COARSE?2:1.5);}
   function rect(id){var r=cvs[id].getBoundingClientRect();return{w:r.width,h:r.height};}
   var api={
     size:function(){['rose','pat'].forEach(function(id){var r=rect(id);if(W)W.postMessage({t:'size',id:id,w:r.w,h:r.h,d:dpr()});else if(E)E.size(id,r.w,r.h,dpr());});},
@@ -443,7 +444,9 @@ function RHEngine(frameMs){
     w.postMessage({t:'ping'});
   }
   if(!RM&&'transferControlToOffscreen' in HTMLCanvasElement.prototype&&typeof Worker!=='undefined')startWorker();else startMain();
-  var rz;addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){api.size();measure();update();},120);});
+  /* en móvil, mostrar u ocultar la barra del navegador cambia solo la altura: no se redimensionan los grabados */
+  var rz,lastW=innerWidth,lastH=innerHeight;addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){
+    var big=innerWidth!==lastW||Math.abs(innerHeight-lastH)>160;if(big){lastW=innerWidth;lastH=innerHeight;api.size();}measure();update();},120);});
 
   /* ---------- ratón: grabado y letras del nombre (un cálculo por fotograma, solo al mover) ---------- */
   var px=innerWidth/2,py=innerHeight/2,lastNX=0,lastNY=0,mvQ=false;
