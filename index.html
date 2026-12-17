@@ -30,13 +30,9 @@ html[data-lang="es"] [lang="en"],html[data-lang="en"] [lang="es"]{display:none !
 .cur{position:fixed;left:0;top:0;pointer-events:none;z-index:100;opacity:0;transition:opacity .4s}
 .cur.on{opacity:1}
 .cur .dot{position:fixed;left:0;top:0;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--ivory);will-change:transform}
-.cur .ring{position:fixed;left:0;top:0;width:0;height:0;will-change:transform}
-.cur .ring i{position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:50%;border:1px solid rgba(237,230,218,.45);transition:transform .35s cubic-bezier(.2,.7,.2,1),background-color .35s,border-color .35s}
-.cur.hover .ring i{transform:scale(1.95);background:rgba(237,230,218,.05);border-color:rgba(237,230,218,.6)}
 /* copia del cursor en burdeos, recortada a la zona marfil que tiene debajo */
 .cur .inv{position:fixed;inset:0;clip-path:inset(100% 0 0 0)}
 .cur .inv .dot{background:var(--bordeaux)}
-.cur .inv .ring i,.cur.hover .inv .ring i{border-color:var(--bordeaux);background:transparent}
 @media (hover:hover) and (pointer:fine){ body.cursor-on, body.cursor-on a, body.cursor-on button, body.cursor-on label{cursor:none} }
 
 /* header */
@@ -215,7 +211,7 @@ footer{padding:120px var(--px) 40px;overflow:hidden;background:var(--ink);positi
 </style>
 </head>
 <body>
-<div class="cur" id="cur" aria-hidden="true"><div class="ring"><i></i></div><div class="dot"></div><div class="inv" id="curinv"><div class="ring"><i></i></div><div class="dot"></div></div></div>
+<div class="cur" id="cur" aria-hidden="true"><div class="dot"></div><div class="inv" id="curinv"><div class="dot"></div></div></div>
 <div class="prog" id="prog"></div>
 
 <header class="top" id="top">
@@ -451,8 +447,8 @@ function RHEngine(frameMs){
   var rz;addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){api.size();measure();update();},120);});
 
   /* ---------- cursor propio (bucle ligero, solo cuando hay movimiento) ---------- */
-  var cur=document.getElementById('cur'),dot=cur.querySelector('.dot'),ring=cur.querySelector('.ring');
-  var cInv=document.getElementById('curinv'),iDot=cInv.querySelector('.dot'),iRing=cInv.querySelector('.ring');
+  var cur=document.getElementById('cur'),dot=cur.querySelector('.dot');
+  var cInv=document.getElementById('curinv'),iDot=cInv.querySelector('.dot');
   /* superficies que se rellenan de marfil: sobre ellas el cursor se ve en burdeos */
   var INV='.choice,.submit,.fbtn',ivT=null,clipOff=true;
   function placeInv(){
@@ -462,13 +458,13 @@ function RHEngine(frameMs){
       if(m&&m!=='none'){var v=m.match(/-?[\d.]+/g);ty=+v[v.length-1];}top=b.top+Math.max(0,ty);}
     var c=function(v){return Math.max(0,v).toFixed(1)+'px';};
     cInv.style.clipPath='inset('+c(top)+' '+c(innerWidth-b.right)+' '+c(innerHeight-b.bottom)+' '+c(b.left)+')';clipOff=false;
-    iDot.style.transform=dot.style.transform;iRing.style.transform=ring.style.transform;
+    iDot.style.transform=dot.style.transform;
   }
-  var px=innerWidth/2,py=innerHeight/2,rx=px,ry=py,curOn=false,lastNX=0,lastNY=0;
+  var px=innerWidth/2,py=innerHeight/2,curOn=false,lastNX=0,lastNY=0;
   var h=document.getElementById('hname'),letters=[],lastLift=[],hb=null,heroVis=true;
   function cursorLoop(){
     var moving=false;
-    if(FINE&&!RM){rx+=(px-rx)*.22;ry+=(py-ry)*.22;ring.style.transform='translate3d('+rx+'px,'+ry+'px,0)';moving=Math.abs(px-rx)>.15||Math.abs(py-ry)>.15||!!ivT;placeInv();}
+    if(FINE&&!RM){moving=!!ivT;placeInv();}
     if(FINE&&!RM&&heroVis&&hb){
       for(var k=0;k<letters.length;k++){var lx=hb.left+hb.width*(k+.5)/letters.length,d=(px-lx)/innerWidth,
         near=Math.exp(-Math.pow(d*9,2))*clamp(1-Math.abs(py-(hb.top+hb.height/2))/innerHeight*1.6,0,1),v=Math.round(-near*100)/10;
@@ -485,7 +481,7 @@ function RHEngine(frameMs){
   },{passive:true});
   if(FINE&&!RM){
     body.classList.add('cursor-on');
-    document.addEventListener('pointerover',function(e){cur.classList.toggle('hover',!!e.target.closest('a,button,label,select,input,textarea'));
+    document.addEventListener('pointerover',function(e){
       var t=e.target.closest(INV);if(t!==ivT){ivT=t;placeInv();if(t&&!curOn){curOn=true;requestAnimationFrame(cursorLoop);}}});
     document.addEventListener('mouseleave',function(){cur.classList.remove('on');ivT=null;placeInv();});
   }
