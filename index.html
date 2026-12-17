@@ -439,11 +439,11 @@ function RHEngine(frameMs){
   function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 
   /* ---------- guilloché: worker con OffscreenCanvas, o hilo principal como respaldo ---------- */
-  var ROSE={color:'#EDE6DA',alpha:.13,lw:.6,S:240,seed:3.1,p:{R:.36,lines:44,n:9,m:3,a:.085,b:.05,band:.55,twist:1,spin:.035,rot:.012,react:.9}};
+  var ROSE={color:'#EDE6DA',alpha:.3,lw:.75,S:240,seed:3.1,p:{R:.36,lines:44,n:9,m:3,a:.085,b:.05,band:.55,twist:1,spin:.035,rot:.012,react:.9}};
   var PATS=[{R:.36,lines:30,n:12,m:4,a:.06,b:.04,band:.45,twist:1,spin:.03,rot:.01,react:.6},
             {R:.36,lines:30,n:7,m:11,a:.08,b:.03,band:.45,twist:1.6,spin:.04,rot:-.012,react:.6},
             {R:.36,lines:30,n:5,m:17,a:.1,b:.025,band:.5,twist:2.2,spin:.045,rot:.014,react:.6}];
-  var PAT={color:'#EDE6DA',alpha:.16,lw:.6,S:220,seed:7.7,p:Object.assign({},PATS[0])};
+  var PAT={color:'#EDE6DA',alpha:.32,lw:.75,S:220,seed:7.7,p:Object.assign({},PATS[0])};
   var cvs={rose:document.getElementById('rose'),pat:document.getElementById('pat')};
   var E=null,W=null,MAIN=false;
   var COARSE=window.matchMedia('(pointer:coarse)').matches,STATIC=COARSE&&!RM;
