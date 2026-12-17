@@ -57,10 +57,11 @@ header.top.show .hname{opacity:1;transform:none}
 #inicio{height:230vh}
 #rose{position:absolute;inset:0;width:100%;height:100%}
 .rosew{position:absolute;inset:0;will-change:transform,opacity}
-/* móvil: los grabados se convierten en imágenes fijas al cargar; al deslizar no se recalcula ni se redibuja nada */
+/* móvil: los grabados se dibujan una vez y quedan fijos; al deslizar no se recalcula ni se redibuja nada */
 html.gstatic #rose,html.gstatic #pat{display:none}
-.gimg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-select:none;user-select:none}
-.gpat{opacity:0;transition:opacity .35s ease}.gpat.on{opacity:1}
+.gimg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .6s ease}
+.gimg.ready{opacity:1}
+.gpat.ready{opacity:0;transition:opacity .35s ease}.gpat.ready.on{opacity:1}
 @media (pointer:coarse){.stick{contain:none}}
 .hc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;will-change:transform,opacity}
 .hc .fo{color:var(--i55);margin-bottom:30px}
@@ -450,19 +451,29 @@ function RHEngine(frameMs){
     };
     w.postMessage({t:'ping'});
   }
-  /* móvil: dibuja cada grabado una vez en un lienzo aparte y lo deja como imagen */
+  /* móvil: cada grabado se dibuja una sola vez en su propio lienzo y ya no se toca más.
+     El de la portada se dibuja al cargar; los de "En qué invertimos", después, cuando el navegador está libre. */
+  var sKey='',lastScrollT=-1e9;
   function renderStatic(){
     var d=dpr(),G2=RHEngine(1e9);
-    function box(el){var r=el.parentNode.getBoundingClientRect();return{w:r.width,h:r.height};}
-    function put(cv,key,url,cls){var par=cv.parentNode,im=par.querySelector('img[data-k="'+key+'"]');
-      if(!im){im=document.createElement('img');im.alt='';im.setAttribute('aria-hidden','true');im.dataset.k=key;im.className='gimg'+(cls?' '+cls:'');im.decoding='async';par.insertBefore(im,cv);}
-      im.src=url;return im;}
-    var b=box(cvs.rose),c=document.createElement('canvas');
-    G2.add('r',c,Object.assign({},ROSE,{S:260}),b.w,b.h,d,true);put(cvs.rose,'rose',c.toDataURL('image/png'));
-    var bp=box(cvs.pat);
-    PATS.forEach(function(P,i){var c2=document.createElement('canvas');
-      G2.add('p'+i,c2,Object.assign({},PAT,{S:240,p:Object.assign({},P)}),bp.w,bp.h,d,true);
-      var im=put(cvs.pat,'pat'+i,c2.toDataURL('image/png'),'gpat');im.dataset.i=i;im.classList.toggle('on',i===(active>=0?active:0));});
+    function box(el){var r=el.parentNode.getBoundingClientRect();return{w:Math.round(r.width),h:Math.round(r.height)};}
+    var b=box(cvs.rose),bp=box(cvs.pat),k=b.w+'x'+b.h+'|'+bp.w+'x'+bp.h+'|'+d;
+    if(k===sKey)return;sKey=k;
+    /* se dibuja en un lienzo suelto y se convierte en imagen en segundo plano (toBlob no bloquea la página) */
+    function slot(cv,key,cls){var par=cv.parentNode,im=par.querySelector('img[data-k="'+key+'"]');
+      if(!im){im=document.createElement('img');im.alt='';im.setAttribute('aria-hidden','true');im.dataset.k=key;im.className='gimg'+(cls?' '+cls:'');im.decoding='async';
+        im.onload=function(){im.classList.add('ready');};par.insertBefore(im,cv);}
+      return im;}
+    function paint(id,im,o,w,h){var c=document.createElement('canvas');G2.add(id,c,o,w,h,d,true);
+      c.toBlob(function(bl){if(!bl||sKey!==k)return;var old=im.dataset.u;im.dataset.u=URL.createObjectURL(bl);im.src=im.dataset.u;if(old)setTimeout(function(){URL.revokeObjectURL(old);},2000);},'image/png');}
+    paint('r',slot(cvs.rose,'rose'),Object.assign({},ROSE,{S:260}),b.w,b.h);
+    var idle=window.requestIdleCallback||function(f){return setTimeout(f,60);};
+    PATS.forEach(function(P,i){var c2=slot(cvs.pat,'pat'+i,'gpat');c2.dataset.i=i;c2.classList.toggle('on',i===(active>=0?active:0));
+      /* se dibuja solo cuando no se está deslizando, para no interrumpir el scroll */
+      function tryPat(){if(sKey!==k)return;if(performance.now()-lastScrollT<450){setTimeout(tryPat,450);return;}
+        idle(function(){if(sKey!==k)return;if(performance.now()-lastScrollT<450){setTimeout(tryPat,450);return;}
+          paint('p'+i,c2,Object.assign({},PAT,{S:240,p:Object.assign({},P)}),bp.w,bp.h);},{timeout:4000});}
+      setTimeout(tryPat,900+i*300);});
   }
   if(STATIC){root.classList.add('gstatic');renderStatic();}
   else if(!RM&&'transferControlToOffscreen' in HTMLCanvasElement.prototype&&typeof Worker!=='undefined')startWorker();else startMain();
@@ -515,7 +526,7 @@ function RHEngine(frameMs){
   function setActive(i){if(i===active)return;active=i;
     steps.forEach(function(s,k){s.classList.toggle('act',k===i);});
     panels.forEach(function(p,k){p.classList.toggle('act',k===i);});
-    if(STATIC){document.querySelectorAll('.gpat').forEach(function(im){im.classList.toggle('on',+im.dataset.i===i);});}else api.tgt('pat',PATS[i]);}
+    if(STATIC){document.querySelectorAll('.gpat').forEach(function(c){c.classList.toggle('on',+c.dataset.i===i);});}else api.tgt('pat',PATS[i]);}
   steps.forEach(function(s){s.addEventListener('click',function(){var k=+s.dataset.i;
     scrollTo({top:geo.inv.top+(geo.inv.h-innerHeight)*((k+.5)/3),behavior:RM?'auto':'smooth'});});});
   function update(){
@@ -541,7 +552,7 @@ function RHEngine(frameMs){
     var mid=y+innerHeight*.5,bg=null;for(var b=0;b<geo.bg.length;b++){if(geo.bg[b].top<=mid&&geo.bg[b].bot>mid)bg=geo.bg[b].c;}
     if(bg&&bg!==curBg){curBg=bg;body.style.backgroundColor=bg;root.style.setProperty('--bgc',bg);}
   }
-  function onScroll(){if(!ticking){ticking=true;requestAnimationFrame(update);}}
+  function onScroll(){lastScrollT=performance.now();if(!ticking){ticking=true;requestAnimationFrame(update);}}
   measure();update();
   addEventListener('scroll',onScroll,{passive:true});
   addEventListener('load',function(){measure();api.size();update();});
