@@ -55,7 +55,13 @@ header.top.show .hname{opacity:1;transform:none}
 
 /* 1 hero */
 #inicio{height:230vh}
-#rose{position:absolute;inset:0;width:100%;height:100%;will-change:transform,opacity}
+#rose{position:absolute;inset:0;width:100%;height:100%}
+.rosew{position:absolute;inset:0;will-change:transform,opacity}
+/* móvil: el grabado se dibuja una sola vez y gira con una animación del propio navegador (fluida también al deslizar) */
+html.gstatic #rose{animation:gspin 160s linear infinite;will-change:transform}
+html.gstatic #pat{animation:gspin 200s linear infinite reverse;will-change:transform,opacity;transition:opacity .25s ease}
+@keyframes gspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){html.gstatic #rose,html.gstatic #pat{animation:none}}
 .hc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;will-change:transform,opacity}
 .hc .fo{color:var(--i55);margin-bottom:30px}
 .hc h1{font-family:var(--display);font-weight:500;font-size:clamp(54px,9.6vw,164px);line-height:1;letter-spacing:-.005em;white-space:nowrap}
@@ -227,7 +233,7 @@ footer{padding:120px var(--px) 40px;overflow:hidden;background:var(--ink);positi
   <!-- 1 · HERO -->
   <section class="scene" id="inicio" data-bg="#0B0D12" aria-label="Rockland Hub">
     <div class="stick">
-      <canvas id="rose" aria-hidden="true"></canvas>
+      <div class="rosew" id="roseW"><canvas id="rose" aria-hidden="true"></canvas></div>
       <div class="hc" id="hc">
         <p class="fo cap">Family Office</p>
         <h1 id="hname" aria-label="Rockland Hub">Rockland Hub</h1>
@@ -389,7 +395,8 @@ function RHEngine(frameMs){
     tgt:function(id,p){if(G[id])Object.assign(G[id].tgt,p);},
     vis:function(id,on){if(G[id])G[id].on=on;},
     mouse:function(a,b){M.x=a;M.y=b;},
-    start:function(){if(running)return;running=true;last=performance.now();raf(loop);}
+    start:function(){if(running)return;running=true;last=performance.now();raf(loop);},
+    snap:function(id,p){var g=G[id];if(!g)return;if(p){Object.assign(g.tgt,p);Object.assign(g.cur,p);}g.tn=null;draw(g,0);}
   };
 }
 
@@ -407,19 +414,19 @@ function RHEngine(frameMs){
   var PAT={color:'#EDE6DA',alpha:.16,lw:.6,S:220,seed:7.7,p:Object.assign({},PATS[0])};
   var cvs={rose:document.getElementById('rose'),pat:document.getElementById('pat')};
   var E=null,W=null,MAIN=false;
-  var COARSE=window.matchMedia('(pointer:coarse)').matches;
-  function dpr(){return MAIN?1:Math.min(window.devicePixelRatio||1,COARSE?2:1.5);}
+  var COARSE=window.matchMedia('(pointer:coarse)').matches,STATIC=COARSE&&!RM;
+  function dpr(){return STATIC?Math.min(window.devicePixelRatio||1,2):MAIN?1:Math.min(window.devicePixelRatio||1,1.5);}
   function rect(id){var r=cvs[id].getBoundingClientRect();return{w:r.width,h:r.height};}
   var api={
-    size:function(){['rose','pat'].forEach(function(id){var r=rect(id);if(W)W.postMessage({t:'size',id:id,w:r.w,h:r.h,d:dpr()});else if(E)E.size(id,r.w,r.h,dpr());});},
-    tgt:function(id,p){if(W)W.postMessage({t:'tgt',id:id,p:p});else if(E)E.tgt(id,p);},
+    size:function(){['rose','pat'].forEach(function(id){var r=rect(id);if(W)W.postMessage({t:'size',id:id,w:r.w,h:r.h,d:dpr()});else if(E){E.size(id,r.w,r.h,dpr());if(STATIC)E.snap(id);}});},
+    tgt:function(id,p){if(W)W.postMessage({t:'tgt',id:id,p:p});else if(E){if(STATIC)E.snap(id,p);else E.tgt(id,p);}},
     vis:function(id,on){if(W)W.postMessage({t:'vis',id:id,on:on});else if(E)E.vis(id,on);},
     mouse:function(a,b){if(W)W.postMessage({t:'mouse',x:a,y:b});else if(E)E.mouse(a,b);}
   };
   function startMain(){
-    MAIN=true;E=RHEngine(RM?1e9:40);
-    ['rose','pat'].forEach(function(id){var r=rect(id),o=Object.assign({},id==='rose'?ROSE:PAT,{S:170});E.add(id,cvs[id],o,r.w,r.h,dpr(),true);});
-    if(!RM)E.start();
+    MAIN=true;E=RHEngine(RM||STATIC?1e9:40);
+    ['rose','pat'].forEach(function(id){var r=rect(id),o=Object.assign({},id==='rose'?ROSE:PAT,{S:STATIC?260:170});E.add(id,cvs[id],o,r.w,r.h,dpr(),true);});
+    if(!RM&&!STATIC)E.start();
   }
   function startWorker(){
     var src='var E=('+RHEngine.toString()+')(16);self.onmessage=function(e){var d=e.data;'+
@@ -443,7 +450,8 @@ function RHEngine(frameMs){
     };
     w.postMessage({t:'ping'});
   }
-  if(!RM&&'transferControlToOffscreen' in HTMLCanvasElement.prototype&&typeof Worker!=='undefined')startWorker();else startMain();
+  if(STATIC){root.classList.add('gstatic');startMain();}
+  else if(!RM&&'transferControlToOffscreen' in HTMLCanvasElement.prototype&&typeof Worker!=='undefined')startWorker();else startMain();
   /* en móvil, mostrar u ocultar la barra del navegador cambia solo la altura: no se redimensionan los grabados */
   var rz,lastW=innerWidth,lastH=innerHeight;addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){
     var big=innerWidth!==lastW||Math.abs(innerHeight-lastH)>160;if(big){lastW=innerWidth;lastH=innerHeight;api.size();}measure();update();},120);});
@@ -479,7 +487,7 @@ function RHEngine(frameMs){
   });
 
   /* ---------- escenas (geometría en caché, actualización una vez por fotograma) ---------- */
-  var hero=document.getElementById('inicio'),hc=document.getElementById('hc'),cue=document.getElementById('cue'),roseC=cvs.rose;
+  var hero=document.getElementById('inicio'),hc=document.getElementById('hc'),cue=document.getElementById('cue'),roseC=document.getElementById('roseW');
   var about=document.getElementById('nosotros'),inv=document.getElementById('inversion');
   var steps=[].slice.call(document.querySelectorAll('.step')),panels=[].slice.call(document.querySelectorAll('.panel')),bars=steps.map(function(s){return s.querySelector('.bar');}),barV=[-1,-1,-1];
   var hdr=document.getElementById('top'),prog=document.getElementById('prog'),bgEls=[].slice.call(document.querySelectorAll('[data-bg]'));
@@ -493,7 +501,7 @@ function RHEngine(frameMs){
   function setActive(i){if(i===active)return;active=i;
     steps.forEach(function(s,k){s.classList.toggle('act',k===i);});
     panels.forEach(function(p,k){p.classList.toggle('act',k===i);});
-    api.tgt('pat',PATS[i]);}
+    if(STATIC){cvs.pat.style.opacity='0';setTimeout(function(){if(active===i){api.tgt('pat',PATS[i]);cvs.pat.style.opacity='';}},260);}else api.tgt('pat',PATS[i]);}
   steps.forEach(function(s){s.addEventListener('click',function(){var k=+s.dataset.i;
     scrollTo({top:geo.inv.top+(geo.inv.h-innerHeight)*((k+.5)/3),behavior:RM?'auto':'smooth'});});});
   function update(){
