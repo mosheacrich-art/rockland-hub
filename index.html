@@ -211,6 +211,32 @@ footer{padding:120px var(--px) 40px;overflow:hidden;background:var(--ink);positi
   .row{grid-template-columns:1fr;gap:0}
   #contacto{padding:120px var(--px) 100px}
 }
+/* ===== teléfonos: mismo aspecto, pero nada sigue al dedo. El scroll es el nativo del navegador y los efectos
+   se disparan al llegar a cada sección (transiciones por tiempo), así no hay tirones ===== */
+html.m .bgfx,html.m .prog{display:none}
+html.m #inicio,html.m #nosotros,html.m #inversion{height:auto}
+html.m .stick{position:relative;height:auto;overflow:visible;contain:none}
+html.m #inicio{background:var(--ink)}
+html.m #inicio .stick{height:100vh;height:100svh;overflow:hidden}
+html.m #inicio .rosew img{animation:mspin 180s linear infinite}
+@keyframes mspin{to{transform:rotate(360deg)}}
+/* el color se funde solo al bajar: degradados entre secciones */
+html.m #nosotros{background:linear-gradient(180deg,var(--ink) 0,var(--navy) 55vh,var(--navy) calc(100% - 45vh),var(--ink) 100%)}
+html.m #nosotros .stick{display:block;padding:150px var(--px) 170px}
+html.m #inversion{background:var(--ink)}
+html.m #inversion .stick{display:block;padding:70px var(--px) 60px}
+html.m #contacto{background:linear-gradient(180deg,var(--ink) 0,var(--bordeaux) 50vh,var(--bordeaux) 100%)}
+/* la frase se ilumina palabra a palabra al llegar */
+html.m .words .w{transition:opacity .5s ease}
+html.m .words.go .w{opacity:1}
+html.m .steps,html.m #pat,html.m .gpat{display:none}
+html.m .stage{aspect-ratio:auto;height:auto;max-height:none;max-width:none;width:100%}
+html.m .panel{position:relative;left:auto;top:auto;width:auto;transform:none;opacity:1;pointer-events:auto;min-height:min(92vw,420px);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:30px 4%;margin:10px 0}
+html.m .panel>*{position:relative;z-index:1}
+html.m .panel .pimg{position:absolute;z-index:0;left:50%;top:50%;width:min(92vw,420px);height:min(92vw,420px);transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity 1s ease}
+html.m .panel .pimg.ready{opacity:1}
+html.m .panel.rv{opacity:0;transform:translateY(22px)}html.m .panel.rv.in{opacity:1;transform:none}
+html.m .hc{will-change:auto}
 @media (prefers-reduced-motion:reduce){
   #inicio,#nosotros,#inversion{height:auto}
   .stick{position:relative;height:auto;min-height:100vh}
@@ -421,6 +447,8 @@ function RHEngine(frameMs){
   var cvs={rose:document.getElementById('rose'),pat:document.getElementById('pat')};
   var E=null,W=null,MAIN=false;
   var COARSE=window.matchMedia('(pointer:coarse)').matches,STATIC=COARSE&&!RM;
+  var M=COARSE;
+  if(M){root.classList.add('m');document.querySelectorAll('#nosotros .label,#inversion .label,#inversion h2,.panel').forEach(function(el){el.classList.add('rv');});}
   function dpr(){return STATIC?Math.min(window.devicePixelRatio||1,2):MAIN?1:Math.min(window.devicePixelRatio||1,1.5);}
   function rect(id){var r=cvs[id].getBoundingClientRect();return{w:r.width,h:r.height};}
   var api={
@@ -473,6 +501,11 @@ function RHEngine(frameMs){
       c.toBlob(function(bl){if(!bl||sKey!==k)return;var old=im.dataset.u;im.dataset.u=URL.createObjectURL(bl);im.src=im.dataset.u;if(old)setTimeout(function(){URL.revokeObjectURL(old);},2000);},'image/png');}
     paint('r',slot(cvs.rose,'rose'),Object.assign({},ROSE,{S:260}),b.w,b.h);
     var idle=window.requestIdleCallback||function(f){return setTimeout(f,60);};
+    if(M){var ps=document.querySelectorAll('.panel'),sz=Math.round(Math.min(innerWidth*.92,420));
+      PATS.forEach(function(P,i){var pn=ps[i];if(!pn)return;var im=pn.querySelector('img.pimg');
+        if(!im){im=document.createElement('img');im.alt='';im.setAttribute('aria-hidden','true');im.className='pimg';im.decoding='async';im.onload=function(){im.classList.add('ready');};pn.insertBefore(im,pn.firstChild);}
+        setTimeout(function(){var idle2=window.requestIdleCallback||function(f){return setTimeout(f,60);};idle2(function(){paint('pm'+i,im,Object.assign({},PAT,{S:240,p:Object.assign({},P,{R:.4})}),sz,sz);},{timeout:3000});},700+i*250);});
+      return;}
     PATS.forEach(function(P,i){var c2=slot(cvs.pat,'pat'+i,'gpat');c2.dataset.i=i;c2.classList.toggle('on',i===(active>=0?active:0));
       /* se dibuja solo cuando no se está deslizando, para no interrumpir el scroll */
       function tryPat(){if(sKey!==k)return;if(performance.now()-lastScrollT<450){setTimeout(tryPat,450);return;}
@@ -536,7 +569,7 @@ function RHEngine(frameMs){
   steps.forEach(function(s){s.addEventListener('click',function(){var k=+s.dataset.i;
     scrollTo({top:geo.inv.top+(geo.inv.h-innerHeight)*((k+.5)/3),behavior:RM?'auto':'smooth'});});});
   function update(){
-    ticking=false;var y=scrollY;
+    ticking=false;if(M)return;var y=scrollY;
     prog.style.transform='scaleX('+(geo.doc>0?y/geo.doc:0)+')';
     var p=sp(geo.hero,y);
     heroVis=y<geo.hero.top+geo.hero.h;
@@ -560,7 +593,17 @@ function RHEngine(frameMs){
   }
   function onScroll(){lastScrollT=performance.now();if(!ticking){ticking=true;requestAnimationFrame(update);}}
   measure();update();
-  addEventListener('scroll',onScroll,{passive:true});
+  if(!M)addEventListener('scroll',onScroll,{passive:true});
+  else if('IntersectionObserver' in window){
+    /* teléfono: nada escucha el scroll; los efectos se activan al entrar cada sección */
+    new IntersectionObserver(function(es){var r=es[0];hdr.classList.toggle('show',!r.isIntersecting||r.intersectionRatio<.45);},{threshold:[0,.45,1]}).observe(hero);
+    var bio=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)root.style.setProperty('--bgc',e.target.dataset.bg);});},{rootMargin:'-50% 0px -50% 0px'});
+    bgEls.forEach(function(el){bio.observe(el);});
+    var wio=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;
+      e.target.querySelectorAll('[data-words]').forEach(function(sp){[].forEach.call(sp.querySelectorAll('.w'),function(w,k){w.style.transitionDelay=(k*90)+'ms';});});
+      e.target.classList.add('go');wio.unobserve(e.target);});},{threshold:.35});
+    wio.observe(document.getElementById('words'));
+  } else document.getElementById('words').classList.add('go');
   addEventListener('load',function(){measure();api.size();update();});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){measure();update();});
 
